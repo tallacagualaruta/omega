@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="app-layout">
+    <!-- Sidebar - Solo mostrar si el usuario está autenticado -->
+    {% if current_user.is_authenticated %}
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Consultorio Dental Bolivia">
+                <h1>Consultorio Dental</h1>
+            </div>
+        </div>
+        
+        <nav class="sidebar-nav">
+            <div class="user-info">
+                <div class="avatar">
+                    <i class="fas fa-user-md"></i>
+                </div>
+                <div class="user-details">
+                    <h3>{{ current_user.nombre_completo }}</h3>
+                    <span class="user-role">{{ current_user.rol|title }}</span>
+                </div>
+            </div>
+            
+            <ul class="nav-menu">
+                <!-- Dashboard según rol -->
+                {% if current_user.rol == 'admin' or current_user.rol == 'operativo' %}
+                <li class="nav-item">
+                    <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                        <i class="fas fa-home"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% if current_user.rol == 'admin' or current_user.rol == 'operativo' %}
+                <li class="nav-section">
+                    <span class="section-title">Módulos Operativos</span>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('gestion_pacientes') }}" class="nav-link {% if request.endpoint == 'gestion_pacientes' %}active{% endif %}">
+                        <i class="fas fa-user-injured"></i>
+                        <span>Pacientes</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('gestion_citas') }}" class="nav-link {% if request.endpoint == 'gestion_citas' %}active{% endif %}">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span>Citas</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('gestion_tratamientos') }}" class="nav-link {% if request.endpoint == 'gestion_tratamientos' %}active{% endif %}">
+                        <i class="fas fa-teeth-open"></i>
+                        <span>Tratamientos</span>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% if current_user.rol == 'admin' or current_user.rol == 'gerencial' %}
+                <li class="nav-section">
+                    <span class="section-title">Módulos Gerenciales</span>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('dashboard_gerencial') }}" class="nav-link {% if request.endpoint == 'dashboard_gerencial' %}active{% endif %}">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Dashboard Gerencial</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('gestion_finanzas') }}" class="nav-link {% if request.endpoint == 'gestion_finanzas' %}active{% endif %}">
+                        <i class="fas fa-money-bill-wave"></i>
+                        <span>Finanzas</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('estadisticas') }}" class="nav-link {% if request.endpoint == 'estadisticas' %}active{% endif %}">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Estadísticas</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('reportes') }}" class="nav-link {% if request.endpoint == 'reportes' %}active{% endif %}">
+                        <i class="fas fa-file-alt"></i>
+                        <span>Reportes</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('auditoria') }}" class="nav-link {% if request.endpoint == 'auditoria' %}active{% endif %}">
+                        <i class="fas fa-shield-alt"></i>
+                        <span>Auditoría</span>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% if current_user.rol == 'admin' %}
+                <li class="nav-section">
+                    <span class="section-title">Administración</span>
+                </li>
+
+                {% endif %}
+                
+                <li class="nav-item logout">
+                    <a href="{{ url_for('logout') }}" class="nav-link">
+                        <i class="fas fa-sign-out-alt"></i>
+                        <span>Cerrar Sesión</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </aside>
+    {% endif %}
+    
+    <!-- Main Content -->
+    <main class="main-content {% if not current_user.is_authenticated %}full-width{% endif %}">
+        {% if current_user.is_authenticated %}
+        <header class="main-header">
+            <div class="header-left">
+                <button class="sidebar-toggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
+            </div>
+            <div class="header-right">
+                <div class="header-actions">
+                    <span class="currency-display">{{ config.MONEDA }}</span>
+                    <span class="date-display">{{ now.strftime('%d/%m/%Y') if now else '' }}</span>
+                </div>
+            </div>
+        </header>
+        {% endif %}
+        
+        <div class="content-container">
+            {% block main_content %}{% endblock %}
+        </div>
+    </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if current_user.is_authenticated %}
+<script>
+    // Toggle sidebar - solo si el usuario está autenticado
+    document.querySelector('.sidebar-toggle')?.addEventListener('click', function() {
+        document.querySelector('.app-layout').classList.toggle('sidebar-collapsed');
+    });
+    
+    // Auto-hide flash messages
+    setTimeout(function() {
+        const flashMessages = document.querySelectorAll('.flash-message');
+        flashMessages.forEach(msg => {
+            msg.style.opacity = '0';
+            setTimeout(() => msg.remove(), 300);
+        });
+    }, 5000);
+</script>
+{% endif %}
+{% endblock %}

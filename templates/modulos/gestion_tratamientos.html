@@ -1,0 +1,596 @@
+{% extends "layout.html" %}
+
+{% block title %}Gestión de Tratamientos - Consultorio Dental{% endblock %}
+
+{% block page_title %}Gestión de Tratamientos{% endblock %}
+
+{% block main_content %}
+<div class="modulo-tratamientos">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Catálogo de Tratamientos</h3>
+            <div>
+                <button class="btn btn-primary" onclick="mostrarModalCrearTratamiento()">
+                    <i class="fas fa-plus"></i> Nuevo Tratamiento
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="tabs">
+                <button class="tab active" onclick="cambiarTab('todos')">Todos</button>
+                {% for categoria in categorias %}
+                <button class="tab" onclick="cambiarTab('{{ categoria }}')">{{ categoria }}</button>
+                {% endfor %}
+            </div>
+            
+            <div class="search-bar">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" class="search-input" placeholder="Buscar tratamientos..." onkeyup="filtrarTratamientos()">
+            </div>
+            
+            <div class="table-container">
+                <table class="table" id="tablaTratamientos">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Nombre</th>
+                            <th>Categoría</th>
+                            <th>Precio (Bs)</th>
+                            <th>Duración</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tratamiento in tratamientos %}
+                        <tr data-categoria="{{ tratamiento.categoria }}">
+                            <td>{{ tratamiento.codigo }}</td>
+                            <td>{{ tratamiento.nombre }}</td>
+                            <td>
+                                <span class="badge badge-info">{{ tratamiento.categoria }}</span>
+                            </td>
+                            <td>{{ tratamiento.precio|round(2) }}</td>
+                            <td>{{ tratamiento.duracion_estimada or '-' }} min</td>
+                            <td>
+                                <span class="badge {% if tratamiento.activo %}badge-success{% else %}badge-danger{% endif %}">
+                                    {{ 'Activo' if tratamiento.activo else 'Inactivo' }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group">
+                                    <button class="btn btn-sm btn-secondary" onclick="editarTratamiento({{ tratamiento.id }})">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    {% if tratamiento.activo %}
+                                    <button class="btn btn-sm btn-danger" onclick="desactivarTratamiento({{ tratamiento.id }})">
+                                        <i class="fas fa-ban"></i>
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-sm btn-success" onclick="activarTratamiento({{ tratamiento.id }})">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Asignar Tratamiento a Paciente</h3>
+        </div>
+        <div class="card-body">
+            <form id="formAsignarTratamiento" onsubmit="asignarTratamiento(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="pacienteTratamiento" class="form-label">Paciente *</label>
+                        <select id="pacienteTratamiento" name="paciente_id" class="form-select" required>
+                            <option value="">Seleccione un paciente</option>
+                            {% for paciente in pacientes %}
+                            <option value="{{ paciente.id }}">{{ paciente.nombre }} {{ paciente.apellido_paterno }} ({{ paciente.ci }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="tratamientoAsignar" class="form-label">Tratamiento *</label>
+                        <select id="tratamientoAsignar" name="tratamiento_id" class="form-select" required>
+                            <option value="">Seleccione un tratamiento</option>
+                            {% for tratamiento in tratamientos %}
+                            {% if tratamiento.activo %}
+                            <option value="{{ tratamiento.id }}" data-precio="{{ tratamiento.precio }}">
+                                {{ tratamiento.nombre }} - Bs {{ tratamiento.precio|round(2) }}
+                            </option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="fechaInicio" class="form-label">Fecha Inicio *</label>
+                        <input type="date" id="fechaInicio" name="fecha_inicio" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="montoTratamiento" class="form-label">Monto (Bs) *</label>
+                        <input type="number" id="montoTratamiento" name="monto" class="form-input" step="0.01" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="diente" class="form-label">Diente (opcional)</label>
+                        <input type="text" id="diente" name="diente" class="form-input" placeholder="Ej: 11, 21, 36">
+                    </div>
+                    <div class="form-group">
+                        <label for="caraDental" class="form-label">Cara Dental (opcional)</label>
+                        <select id="caraDental" name="cara_dental" class="form-select">
+                            <option value="">Seleccione una cara</option>
+                            <option value="Vestibular">Vestibular</option>
+                            <option value="Lingual">Lingual</option>
+                            <option value="Mesial">Mesial</option>
+                            <option value="Distal">Distal</option>
+                            <option value="Oclusal">Oclusal</option>
+                            <option value="Incisal">Incisal</option>
+                            <option value="Palatino">Palatino</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="observacionesTratamiento" class="form-label">Observaciones</label>
+                    <textarea id="observacionesTratamiento" name="observaciones" class="form-input" rows="2" placeholder="Detalles adicionales sobre el tratamiento..."></textarea>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Asignar Tratamiento
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarFormularioTratamiento()">
+                        <i class="fas fa-redo"></i> Limpiar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para crear/editar tratamiento -->
+<div class="modal" id="modalTratamiento">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTratamientoTitulo">Nuevo Tratamiento</h3>
+            <button class="modal-close" onclick="cerrarModalTratamiento()">&times;</button>
+        </div>
+        <form id="formTratamiento" onsubmit="guardarTratamiento(event)">
+            <div class="modal-body">
+                <input type="hidden" id="tratamientoId" name="id">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="codigo" class="form-label">Código *</label>
+                        <input type="text" id="codigo" name="codigo" class="form-input" required 
+                               placeholder="Ej: CON001">
+                    </div>
+                    <div class="form-group">
+                        <label for="categoriaTratamiento" class="form-label">Categoría *</label>
+                        <select id="categoriaTratamiento" name="categoria" class="form-select" required>
+                            <option value="Preventivo">Preventivo</option>
+                            <option value="Restaurativo">Restaurativo</option>
+                            <option value="Estético">Estético</option>
+                            <option value="Ortodoncia">Ortodoncia</option>
+                            <option value="Cirugía">Cirugía</option>
+                            <option value="Endodoncia">Endodoncia</option>
+                            <option value="Periodoncia">Periodoncia</option>
+                            <option value="Prótesis">Prótesis</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="nombreTratamiento" class="form-label">Nombre *</label>
+                    <input type="text" id="nombreTratamiento" name="nombre" class="form-input" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="precio" class="form-label">Precio (Bs) *</label>
+                        <input type="number" id="precio" name="precio" class="form-input" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="duracion" class="form-label">Duración Estimada (minutos)</label>
+                        <input type="number" id="duracion" name="duracion_estimada" class="form-input" min="5" max="240" value="60">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="descripcion" class="form-label">Descripción</label>
+                    <textarea id="descripcion" name="descripcion" class="form-input" rows="3" placeholder="Descripción detallada del tratamiento..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="material_requerido" class="form-label">Material Requerido</label>
+                    <textarea id="material_requerido" name="material_requerido" class="form-input" rows="2" placeholder="Materiales necesarios para el tratamiento..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="instrucciones" class="form-label">Instrucciones</label>
+                    <textarea id="instrucciones" name="instrucciones" class="form-input" rows="2" placeholder="Instrucciones post-tratamiento..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="cerrarModalTratamiento()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let tratamientoEditando = null;
+let tabActual = 'todos';
+
+function cambiarTab(tab) {
+    tabActual = tab;
+    
+    // Actualizar botones de tabs
+    document.querySelectorAll('.tab').forEach(t => {
+        t.classList.toggle('active', t.textContent === (tab === 'todos' ? 'Todos' : tab));
+    });
+    
+    // Filtrar tratamientos
+    const rows = document.querySelectorAll('#tablaTratamientos tbody tr');
+    rows.forEach(row => {
+        if (tab === 'todos') {
+            row.style.display = '';
+        } else {
+            row.style.display = row.dataset.categoria === tab ? '' : 'none';
+        }
+    });
+}
+
+function filtrarTratamientos() {
+    const input = document.querySelector('.search-input');
+    const filter = input.value.toUpperCase();
+    const table = document.getElementById('tablaTratamientos');
+    const tr = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < tr.length; i++) {
+        if (tr[i].style.display === 'none' && tabActual !== 'todos' && tr[i].dataset.categoria !== tabActual) {
+            continue;
+        }
+        
+        const td = tr[i].getElementsByTagName('td');
+        let mostrar = false;
+        
+        for (let j = 0; j < td.length; j++) {
+            if (td[j]) {
+                const txtValue = td[j].textContent || td[j].innerText;
+                if (txtValue.toUpperCase().indexOf(filter) > -1) {
+                    mostrar = true;
+                    break;
+                }
+            }
+        }
+        
+        tr[i].style.display = mostrar ? '' : 'none';
+    }
+}
+
+function mostrarModalCrearTratamiento() {
+    tratamientoEditando = null;
+    document.getElementById('modalTratamientoTitulo').textContent = 'Nuevo Tratamiento';
+    document.getElementById('formTratamiento').reset();
+    document.getElementById('tratamientoId').value = '';
+    document.getElementById('modalTratamiento').classList.add('show');
+}
+
+function editarTratamiento(id) {
+    fetch(`/api/tratamientos/${id}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al cargar tratamiento');
+            }
+            return response.json();
+        })
+        .then(data => {
+            tratamientoEditando = id;
+            document.getElementById('modalTratamientoTitulo').textContent = 'Editar Tratamiento';
+            
+            // Llenar formulario
+            Object.keys(data).forEach(key => {
+                const element = document.getElementById(key);
+                if (element) {
+                    element.value = data[key] || '';
+                }
+            });
+            
+            // Si hay campos específicos que no coinciden con IDs
+            const campoMapping = {
+                'categoriaTratamiento': 'categoria',
+                'nombreTratamiento': 'nombre'
+            };
+            
+            Object.keys(campoMapping).forEach(campoId => {
+                const campoReal = campoMapping[campoId];
+                const element = document.getElementById(campoId);
+                if (element && data[campoReal]) {
+                    element.value = data[campoReal];
+                }
+            });
+            
+            document.getElementById('modalTratamiento').classList.add('show');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al cargar datos del tratamiento');
+        });
+}
+
+function guardarTratamiento(event) {
+    event.preventDefault();
+    
+    const form = document.getElementById('formTratamiento');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    
+    // Validar datos requeridos
+    if (!data.codigo || !data.nombre || !data.categoria || !data.precio) {
+        alert('Por favor complete todos los campos requeridos (*)');
+        return;
+    }
+    
+    const method = tratamientoEditando ? 'PUT' : 'POST';
+    const url = tratamientoEditando ? `/api/tratamientos/${tratamientoEditando}` : '/api/tratamientos';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw new Error(err.error || 'Error al guardar'); });
+        }
+        return response.json();
+    })
+    .then(data => {
+        alert(data.message || 'Tratamiento guardado exitosamente');
+        cerrarModalTratamiento();
+        // Recargar la página para ver los cambios
+        setTimeout(() => {
+            location.reload();
+        }, 1000);
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert(error.message || 'Error al guardar el tratamiento');
+    });
+}
+
+function desactivarTratamiento(id) {
+    if (confirm('¿Está seguro de desactivar este tratamiento?')) {
+        fetch(`/api/tratamientos/${id}/desactivar`, {
+            method: 'PUT'
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al desactivar');
+            }
+            return response.json();
+        })
+        .then(data => {
+            alert(data.message || 'Tratamiento desactivado exitosamente');
+            location.reload();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert(error.message || 'Error al desactivar el tratamiento');
+        });
+    }
+}
+
+function activarTratamiento(id) {
+    if (confirm('¿Está seguro de activar este tratamiento?')) {
+        fetch(`/api/tratamientos/${id}/activar`, {
+            method: 'PUT'
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al activar');
+            }
+            return response.json();
+        })
+        .then(data => {
+            alert(data.message || 'Tratamiento activado exitosamente');
+            location.reload();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert(error.message || 'Error al activar el tratamiento');
+        });
+    }
+}
+
+function asignarTratamiento(event) {
+    event.preventDefault();
+    
+    const form = document.getElementById('formAsignarTratamiento');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    
+    // Validar datos requeridos
+    if (!data.paciente_id || !data.tratamiento_id || !data.fecha_inicio || !data.monto) {
+        alert('Por favor complete todos los campos requeridos (*)');
+        return;
+    }
+    
+    // Validar que el monto sea un número positivo
+    if (parseFloat(data.monto) <= 0) {
+        alert('El monto debe ser mayor a 0');
+        return;
+    }
+    
+    fetch('/api/tratamientos-pacientes', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw new Error(err.error || 'Error al asignar tratamiento'); });
+        }
+        return response.json();
+    })
+    .then(data => {
+        alert(data.message || 'Tratamiento asignado exitosamente');
+        limpiarFormularioTratamiento();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert(error.message || 'Error al asignar tratamiento');
+    });
+}
+
+function limpiarFormularioTratamiento() {
+    document.getElementById('formAsignarTratamiento').reset();
+    // Restablecer fecha a hoy
+    document.getElementById('fechaInicio').value = new Date().toISOString().split('T')[0];
+}
+
+// Actualizar monto cuando se selecciona tratamiento
+document.getElementById('tratamientoAsignar').addEventListener('change', function() {
+    const selectedOption = this.options[this.selectedIndex];
+    const precio = selectedOption.dataset.precio;
+    if (precio && precio !== 'undefined') {
+        document.getElementById('montoTratamiento').value = parseFloat(precio).toFixed(2);
+    }
+});
+
+function cerrarModalTratamiento() {
+    document.getElementById('modalTratamiento').classList.remove('show');
+}
+
+// Inicializar tabs y fecha por defecto
+document.addEventListener('DOMContentLoaded', function() {
+    cambiarTab('todos');
+    
+    // Establecer fecha de inicio como hoy
+    document.getElementById('fechaInicio').value = new Date().toISOString().split('T')[0];
+    
+    // Cerrar modales al hacer clic fuera
+    window.onclick = function(event) {
+        const modal = document.getElementById('modalTratamiento');
+        if (event.target === modal) {
+            cerrarModalTratamiento();
+        }
+    }
+});
+</script>
+
+<style>
+.tabs {
+    display: flex;
+    border-bottom: 1px solid #ddd;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.tab {
+    padding: 10px 20px;
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.3s;
+    white-space: nowrap;
+}
+
+.tab.active {
+    border-bottom-color: #667eea;
+    color: #667eea;
+    font-weight: 600;
+}
+
+.tab:hover:not(.active) {
+    color: #667eea;
+    background-color: #f8f9fa;
+}
+
+.form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.search-bar {
+    margin-bottom: 20px;
+    position: relative;
+}
+
+.search-icon {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+}
+
+.search-input {
+    width: 100%;
+    padding: 12px 20px 12px 45px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: border-color 0.3s;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+.btn-group {
+    display: flex;
+    gap: 5px;
+}
+
+@media (max-width: 768px) {
+    .tabs {
+        overflow-x: auto;
+        padding-bottom: 5px;
+    }
+    
+    .tab {
+        padding: 8px 15px;
+        font-size: 13px;
+    }
+    
+    .form-row {
+        flex-direction: column;
+    }
+    
+    .form-group {
+        width: 100%;
+    }
+}
+</style>
+{% endblock %}

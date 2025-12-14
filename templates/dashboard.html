@@ -1,0 +1,130 @@
+{% extends "layout.html" %}
+
+{% block title %}Dashboard - Consultorio Dental{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block main_content %}
+<div class="dashboard">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">{{ citas_hoy }}</div>
+            <div class="stat-label">Citas Hoy</div>
+            <div class="stat-trend trend-up">
+                <i class="fas fa-calendar-day"></i>
+                <span>Programadas</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ citas_programadas }}</div>
+            <div class="stat-label">Citas Programadas</div>
+            <div class="stat-trend trend-up">
+                <i class="fas fa-calendar-alt"></i>
+                <span>En los próximos días</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ pacientes_total }}</div>
+            <div class="stat-label">Pacientes Activos</div>
+            <div class="stat-trend trend-up">
+                <i class="fas fa-user-plus"></i>
+                <span>+{{ pacientes_nuevos_mes }} este mes</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">Bs {{ ingresos_hoy|round(2) }}</div>
+            <div class="stat-label">Ingresos Hoy</div>
+            <div class="stat-trend trend-up">
+                <i class="fas fa-money-bill-wave"></i>
+                <span>Total del día</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Próximas Citas</h3>
+            <a href="{{ url_for('gestion_citas') }}" class="btn btn-primary">Ver Todas</a>
+        </div>
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Hora</th>
+                        <th>Paciente</th>
+                        <th>Motivo</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cita in citas %}
+                    <tr>
+                        <td>{{ cita.hora.strftime('%H:%M') }}</td>
+                        <td>{{ cita.paciente.nombre }} {{ cita.paciente.apellido_paterno }}</td>
+                        <td>{{ cita.motivo[:30] }}{% if cita.motivo|length > 30 %}...{% endif %}</td>
+                        <td>
+                            <span class="badge {% if cita.estado == 'programada' %}badge-info{% elif cita.estado == 'confirmada' %}badge-success{% else %}badge-warning{% endif %}">
+                                {{ cita.estado|title }}
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary" onclick="editarCita({{ cita.id }})">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Pacientes Recientes</h3>
+            <a href="{{ url_for('gestion_pacientes') }}" class="btn btn-primary">Ver Todos</a>
+        </div>
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>CI</th>
+                        <th>Teléfono</th>
+                        <th>Fecha Registro</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for paciente in pacientes %}
+                    <tr>
+                        <td>{{ paciente.nombre }} {{ paciente.apellido_paterno }}</td>
+                        <td>{{ paciente.ci }}</td>
+                        <td>{{ paciente.celular or paciente.telefono }}</td>
+                        <td>{{ paciente.fecha_registro.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary" onclick="editarPaciente({{ paciente.id }})">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function editarCita(id) {
+    window.location.href = `/citas?edit=${id}`;
+}
+
+function editarPaciente(id) {
+    window.location.href = `/pacientes?edit=${id}`;
+}
+</script>
+{% endblock %}

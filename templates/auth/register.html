@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Registrar Usuario - Consultorio Dental{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Consultorio Dental">
+                <h2>Registrar Nuevo Usuario</h2>
+            </div>
+            <p>Complete el formulario para registrar un nuevo usuario</p>
+        </div>
+        
+        <form method="POST" action="{{ url_for('register') }}" class="auth-form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="username" class="form-label">Nombre de Usuario *</label>
+                    <input type="text" id="username" name="username" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="email" class="form-label">Email *</label>
+                    <input type="email" id="email" name="email" class="form-input" required>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="nombre_completo" class="form-label">Nombre Completo *</label>
+                <input type="text" id="nombre_completo" name="nombre_completo" class="form-input" required>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="password" class="form-label">Contraseña *</label>
+                    <input type="password" id="password" name="password" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirm_password" class="form-label">Confirmar Contraseña *</label>
+                    <input type="password" id="confirm_password" name="confirm_password" class="form-input" required>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="rol" class="form-label">Rol *</label>
+                <select id="rol" name="rol" class="form-select" required>
+                    <option value="">Seleccionar rol</option>
+                    {% for rol, permisos in roles.items() %}
+                    <option value="{{ rol }}">{{ rol|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-actions">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Cancelar
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-user-plus"></i> Registrar Usuario
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

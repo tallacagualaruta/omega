@@ -1,0 +1,408 @@
+{% extends "layout.html" %}
+
+{% block title %}Reportes - Consultorio Dental{% endblock %}
+
+{% block page_title %}Generación de Reportes{% endblock %}
+
+{% block main_content %}
+<div class="reportes">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Reportes Disponibles</h3>
+        </div>
+        <div class="card-body">
+            <div class="reports-grid">
+                <div class="report-card">
+                    <div class="report-icon">
+                        <i class="fas fa-file-invoice-dollar"></i>
+                    </div>
+                    <h4>Reporte Financiero</h4>
+                    <p>Ingresos, gastos y balance por período</p>
+                    <button class="btn btn-primary" onclick="generarReporteFinanciero()">
+                        <i class="fas fa-file-pdf"></i> Generar PDF
+                    </button>
+                </div>
+                
+                <div class="report-card">
+                    <div class="report-icon">
+                        <i class="fas fa-user-injured"></i>
+                    </div>
+                    <h4>Reporte de Pacientes</h4>
+                    <p>Listado y estadísticas de pacientes</p>
+                    <button class="btn btn-primary" onclick="generarReportePacientes()">
+                        <i class="fas fa-file-pdf"></i> Generar PDF
+                    </button>
+                </div>
+                
+                <div class="report-card">
+                    <div class="report-icon">
+                        <i class="fas fa-calendar-alt"></i>
+                    </div>
+                    <h4>Reporte de Citas</h4>
+                    <p>Citas programadas, completadas y canceladas</p>
+                    <button class="btn btn-primary" onclick="generarReporteCitas()">
+                        <i class="fas fa-file-pdf"></i> Generar PDF
+                    </button>
+                </div>
+                
+                <div class="report-card">
+                    <div class="report-icon">
+                        <i class="fas fa-tooth"></i>
+                    </div>
+                    <h4>Reporte de Tratamientos</h4>
+                    <p>Tratamientos realizados y pendientes</p>
+                    <button class="btn btn-primary" onclick="generarReporteTratamientos()">
+                        <i class="fas fa-file-pdf"></i> Generar PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Reporte Financiero Personalizado</h3>
+        </div>
+        <div class="card-body">
+            <form id="formReporteFinanciero" onsubmit="generarReporteFinancieroPersonalizado(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="fechaInicioReporte" class="form-label">Fecha Inicio *</label>
+                        <input type="date" id="fechaInicioReporte" name="fecha_inicio" class="form-input" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="fechaFinReporte" class="form-label">Fecha Fin *</label>
+                        <input type="date" id="fechaFinReporte" name="fecha_fin" class="form-input" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="tipoReporteFinanciero" class="form-label">Tipo de Reporte</label>
+                        <select id="tipoReporteFinanciero" name="tipo_reporte" class="form-select">
+                            <option value="completo">Completo (Ingresos + Gastos)</option>
+                            <option value="ingresos">Solo Ingresos</option>
+                            <option value="gastos">Solo Gastos</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="detalleReporte" class="form-label">Nivel de Detalle</label>
+                        <select id="detalleReporte" name="detalle" class="form-select">
+                            <option value="detallado">Detallado</option>
+                            <option value="resumen">Resumen</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="observacionesReporte" class="form-label">Observaciones (opcional)</label>
+                    <textarea id="observacionesReporte" name="observaciones" class="form-input" rows="2" 
+                              placeholder="Observaciones adicionales para el reporte..."></textarea>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-file-export"></i> Generar Reporte PDF
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarFormularioReporte()">
+                        <i class="fas fa-redo"></i> Limpiar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Historial de Reportes</h3>
+        </div>
+        <div class="card-body">
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Tipo de Reporte</th>
+                            <th>Fecha Generación</th>
+                            <th>Período</th>
+                            <th>Formato</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historialReportes">
+                        <tr>
+                            <td>Reporte Financiero</td>
+                            <td>{{ now.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>Mes Actual</td>
+                            <td><span class="badge badge-danger">PDF</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" onclick="descargarReporteEjemplo()">
+                                    <i class="fas fa-download"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Reporte de Pacientes</td>
+                            <td>{{ now.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>Total</td>
+                            <td><span class="badge badge-danger">PDF</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" onclick="descargarReporteEjemplo()">
+                                    <i class="fas fa-download"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Establecer fechas por defecto (últimos 30 días)
+document.addEventListener('DOMContentLoaded', function() {
+    const hoy = new Date();
+    const hace30Dias = new Date();
+    hace30Dias.setDate(hoy.getDate() - 30);
+    
+    document.getElementById('fechaInicioReporte').value = hace30Dias.toISOString().split('T')[0];
+    document.getElementById('fechaFinReporte').value = hoy.toISOString().split('T')[0];
+});
+
+function generarReporteFinanciero() {
+    const fechaInicio = document.getElementById('fechaInicioReporte').value;
+    const fechaFin = document.getElementById('fechaFinReporte').value;
+    
+    if (!fechaInicio || !fechaFin) {
+        alert('Por favor seleccione el período para el reporte');
+        return;
+    }
+    
+    const url = `/api/reportes/financiero-pdf?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
+    
+    descargarPDF(url, `reporte_financiero_${fechaInicio}_${fechaFin}.pdf`);
+}
+
+function generarReportePacientes() {
+    const hoy = new Date().toISOString().split('T')[0];
+    descargarPDF('/api/reportes/pacientes-pdf', `reporte_pacientes_${hoy}.pdf`);
+}
+
+function generarReporteCitas() {
+    const fechaInicio = document.getElementById('fechaInicioReporte').value;
+    const fechaFin = document.getElementById('fechaFinReporte').value;
+    
+    if (!fechaInicio || !fechaFin) {
+        alert('Por favor seleccione el período para el reporte');
+        return;
+    }
+    
+    const url = `/api/reportes/citas-pdf?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
+    descargarPDF(url, `reporte_citas_${fechaInicio}_${fechaFin}.pdf`);
+}
+
+function generarReporteTratamientos() {
+    const hoy = new Date().toISOString().split('T')[0];
+    descargarPDF('/api/reportes/tratamientos-pdf', `reporte_tratamientos_${hoy}.pdf`);
+}
+
+function generarReporteFinancieroPersonalizado(event) {
+    event.preventDefault();
+    
+    const form = document.getElementById('formReporteFinanciero');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    
+    if (!data.fecha_inicio || !data.fecha_fin) {
+        alert('Por favor complete las fechas de inicio y fin');
+        return;
+    }
+    
+    const params = new URLSearchParams(data);
+    const url = `/api/reportes/financiero-pdf?${params.toString()}`;
+    
+    descargarPDF(url, `reporte_financiero_personalizado_${data.fecha_inicio}_${data.fecha_fin}.pdf`);
+}
+
+function descargarPDF(url, nombreArchivo) {
+    // Mostrar indicador de carga
+    const btn = event.target;
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+    btn.disabled = true;
+    
+    fetch(url)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al generar el reporte');
+            }
+            return response.blob();
+        })
+        .then(blob => {
+            const urlBlob = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = urlBlob;
+            a.download = nombreArchivo;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(urlBlob);
+            
+            mostrarNotificacion('success', 'Reporte generado exitosamente');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            mostrarNotificacion('error', 'Error al generar el reporte');
+        })
+        .finally(() => {
+            // Restaurar botón
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        });
+}
+
+function descargarReporteEjemplo() {
+    alert('Esta funcionalidad descargaría un reporte existente del historial');
+}
+
+function limpiarFormularioReporte() {
+    document.getElementById('formReporteFinanciero').reset();
+    
+    // Restablecer fechas por defecto
+    const hoy = new Date();
+    const hace30Dias = new Date();
+    hace30Dias.setDate(hoy.getDate() - 30);
+    
+    document.getElementById('fechaInicioReporte').value = hace30Dias.toISOString().split('T')[0];
+    document.getElementById('fechaFinReporte').value = hoy.toISOString().split('T')[0];
+}
+
+function mostrarNotificacion(tipo, mensaje) {
+    const notificacion = document.createElement('div');
+    notificacion.className = `flash-message flash-${tipo}`;
+    notificacion.innerHTML = `
+        <span>${mensaje}</span>
+        <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+    `;
+    
+    const flashContainer = document.querySelector('.flash-messages');
+    if (flashContainer) {
+        flashContainer.appendChild(notificacion);
+    } else {
+        // Crear contenedor si no existe
+        const container = document.createElement('div');
+        container.className = 'flash-messages';
+        container.appendChild(notificacion);
+        document.querySelector('#app').prepend(container);
+    }
+    
+    setTimeout(() => {
+        if (notificacion.parentElement) {
+            notificacion.remove();
+        }
+    }, 5000);
+}
+</script>
+
+<style>
+.reports-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.report-card {
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.report-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+.report-icon {
+    font-size: 48px;
+    color: #667eea;
+    margin-bottom: 16px;
+}
+
+.report-card h4 {
+    margin-bottom: 8px;
+    color: #333;
+    font-size: 18px;
+}
+
+.report-card p {
+    color: #666;
+    font-size: 14px;
+    margin-bottom: 20px;
+    min-height: 40px;
+    flex-grow: 1;
+}
+
+.report-card .btn {
+    width: 100%;
+    margin-top: auto;
+}
+
+.form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.loading {
+    text-align: center;
+    padding: 40px;
+}
+
+.loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid #f0f2f5;
+    border-top-color: #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 16px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+.badge-danger {
+    background-color: #dc3545;
+    color: white;
+}
+
+@media (max-width: 768px) {
+    .reports-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .form-actions .btn {
+        width: 100%;
+    }
+}
+</style>
+{% endblock %}

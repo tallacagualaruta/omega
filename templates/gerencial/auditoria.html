@@ -1,0 +1,529 @@
+{% extends "layout.html" %}
+
+{% block title %}Auditoría - Consultorio Dental{% endblock %}
+
+{% block page_title %}Sistema de Auditoría{% endblock %}
+
+{% block main_content %}
+<div class="auditoria">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Registro de Actividades del Sistema</h3>
+            <div>
+                <button class="btn btn-primary" onclick="exportarAuditoria()">
+                    <i class="fas fa-file-pdf"></i> Exportar a PDF
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="filters">
+                <div class="filter-group">
+                    <label for="filtroUsuario" class="form-label">Usuario</label>
+                    <select id="filtroUsuario" class="form-select" onchange="filtrarAuditoria()">
+                        <option value="">Todos los usuarios</option>
+                        {% for usuario in usuarios %}
+                        <option value="{{ usuario.id }}">{{ usuario.nombre_completo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label for="filtroAccion" class="form-label">Tipo de Acción</label>
+                    <select id="filtroAccion" class="form-select" onchange="filtrarAuditoria()">
+                        <option value="">Todas las acciones</option>
+                        <option value="login">Inicio de sesión</option>
+                        <option value="logout">Cierre de sesión</option>
+                        <option value="create">Creación</option>
+                        <option value="update">Actualización</option>
+                        <option value="delete">Eliminación</option>
+                        <option value="view">Consulta</option>
+                        <option value="report">Reporte</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label for="filtroEntidad" class="form-label">Entidad</label>
+                    <select id="filtroEntidad" class="form-select" onchange="filtrarAuditoria()">
+                        <option value="">Todas las entidades</option>
+                        <option value="paciente">Paciente</option>
+                        <option value="cita">Cita</option>
+                        <option value="tratamiento">Tratamiento</option>
+                        <option value="pago">Pago</option>
+                        <option value="gasto">Gasto</option>
+                        <option value="usuario">Usuario</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label for="filtroFechaInicio" class="form-label">Fecha Inicio</label>
+                    <input type="date" id="filtroFechaInicio" class="form-input" onchange="filtrarAuditoria()">
+                </div>
+                
+                <div class="filter-group">
+                    <label for="filtroFechaFin" class="form-label">Fecha Fin</label>
+                    <input type="date" id="filtroFechaFin" class="form-input" onchange="filtrarAuditoria()">
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <table class="table" id="tablaAuditoria">
+                    <thead>
+                        <tr>
+                            <th>Fecha/Hora</th>
+                            <th>Usuario</th>
+                            <th>Acción</th>
+                            <th>Entidad</th>
+                            <th>ID Registro</th>
+                            <th>Detalles</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auditoriaBody">
+                        <!-- Los registros se cargarán dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="pagination" id="pagination">
+                <!-- La paginación se generará dinámicamente -->
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Estadísticas de Auditoría</h3>
+        </div>
+        <div class="card-body">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalRegistros">0</div>
+                    <div class="stat-label">Total Registros</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="registrosHoy">0</div>
+                    <div class="stat-label">Registros Hoy</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="usuariosActivos">0</div>
+                    <div class="stat-label">Usuarios Activos</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="accionesCriticas">0</div>
+                    <div class="stat-label">Acciones Críticas</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Detalles de Registro de Auditoría</h3>
+        </div>
+        <div class="card-body">
+            <div class="audit-details" id="auditDetails">
+                <p>Seleccione un registro para ver los detalles completos.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para ver detalles completos -->
+<div class="modal" id="modalDetalleAuditoria">
+    <div class="modal-content" style="max-width: 800px;">
+        <div class="modal-header">
+            <h3 class="modal-title">Detalles de Auditoría</h3>
+            <button class="modal-close" onclick="cerrarModalDetalle()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="detalleCompleto">
+                <!-- Los detalles se cargarán aquí -->
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="cerrarModalDetalle()">Cerrar</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let paginaActual = 1;
+const registrosPorPagina = 20;
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Establecer fechas por defecto (últimos 7 días)
+    const hoy = new Date();
+    const hace7Dias = new Date();
+    hace7Dias.setDate(hoy.getDate() - 7);
+    
+    document.getElementById('filtroFechaInicio').value = hace7Dias.toISOString().split('T')[0];
+    document.getElementById('filtroFechaFin').value = hoy.toISOString().split('T')[0];
+    
+    // Cargar registros de auditoría
+    cargarAuditoria();
+    cargarEstadisticas();
+});
+
+function cargarAuditoria(pagina = 1) {
+    paginaActual = pagina;
+    
+    const filtros = {
+        usuario: document.getElementById('filtroUsuario').value,
+        accion: document.getElementById('filtroAccion').value,
+        entidad: document.getElementById('filtroEntidad').value,
+        fecha_inicio: document.getElementById('filtroFechaInicio').value,
+        fecha_fin: document.getElementById('filtroFechaFin').value,
+        pagina: pagina,
+        por_pagina: registrosPorPagina
+    };
+    
+    fetch('/api/auditoria?' + new URLSearchParams(filtros))
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al cargar auditoría');
+            }
+            return response.json();
+        })
+        .then(data => {
+            actualizarTablaAuditoria(data.registros);
+            actualizarPaginacion(data.total, data.paginas, pagina);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            const tbody = document.getElementById('auditoriaBody');
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="empty-state">
+                        <i class="fas fa-exclamation-triangle empty-icon"></i>
+                        <p>Error al cargar registros de auditoría</p>
+                    </td>
+                </tr>
+            `;
+        });
+}
+
+function filtrarAuditoria() {
+    cargarAuditoria(1);
+}
+
+function actualizarTablaAuditoria(registros) {
+    const tbody = document.getElementById('auditoriaBody');
+    
+    if (!registros || registros.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" class="empty-state">
+                    <i class="fas fa-search empty-icon"></i>
+                    <p>No se encontraron registros de auditoría</p>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    tbody.innerHTML = registros.map(registro => `
+        <tr onclick="mostrarDetalleRegistro(${registro.id})" style="cursor: pointer;">
+            <td>${registro.fecha_hora}</td>
+            <td>${registro.usuario}</td>
+            <td>
+                <span class="badge ${getBadgeClass(registro.accion)}">
+                    ${registro.accion}
+                </span>
+            </td>
+            <td>${registro.entidad}</td>
+            <td>${registro.registro_id || '-'}</td>
+            <td>${registro.descripcion ? (registro.descripcion.substring(0, 50) + (registro.descripcion.length > 50 ? '...' : '')) : '-'}</td>
+            <td>${registro.ip_address || '-'}</td>
+        </tr>
+    `).join('');
+}
+
+function getBadgeClass(accion) {
+    const clases = {
+        'create': 'badge-success',
+        'update': 'badge-warning',
+        'delete': 'badge-danger',
+        'login': 'badge-info',
+        'logout': 'badge-secondary',
+        'view': 'badge-primary',
+        'report': 'badge-info'
+    };
+    return clases[accion] || 'badge-secondary';
+}
+
+function actualizarPaginacion(total, paginas, paginaActual) {
+    const pagination = document.getElementById('pagination');
+    
+    if (paginas <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+    
+    let html = `
+        <div class="pagination-controls">
+            <button class="btn btn-sm ${paginaActual === 1 ? 'disabled' : ''}" 
+                    onclick="cargarAuditoria(${paginaActual - 1})" ${paginaActual === 1 ? 'disabled' : ''}>
+                <i class="fas fa-chevron-left"></i> Anterior
+            </button>
+            
+            <span class="pagination-info">Página ${paginaActual} de ${paginas}</span>
+            
+            <button class="btn btn-sm ${paginaActual === paginas ? 'disabled' : ''}" 
+                    onclick="cargarAuditoria(${paginaActual + 1})" ${paginaActual === paginas ? 'disabled' : ''}>
+                Siguiente <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    `;
+    
+    pagination.innerHTML = html;
+}
+
+function mostrarDetalleRegistro(id) {
+    fetch(`/api/auditoria/${id}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al cargar detalles');
+            }
+            return response.json();
+        })
+        .then(registro => {
+            const detalles = document.getElementById('detalleCompleto');
+            
+            let datosAnteriores = '';
+            let datosNuevos = '';
+            
+            if (registro.datos_anteriores && registro.datos_anteriores !== 'null') {
+                try {
+                    const datos = JSON.parse(registro.datos_anteriores);
+                    datosAnteriores = `<pre class="audit-data">${JSON.stringify(datos, null, 2)}</pre>`;
+                } catch (e) {
+                    datosAnteriores = `<pre class="audit-data">${registro.datos_anteriores}</pre>`;
+                }
+            }
+            
+            if (registro.datos_nuevos && registro.datos_nuevos !== 'null') {
+                try {
+                    const datos = JSON.parse(registro.datos_nuevos);
+                    datosNuevos = `<pre class="audit-data">${JSON.stringify(datos, null, 2)}</pre>`;
+                } catch (e) {
+                    datosNuevos = `<pre class="audit-data">${registro.datos_nuevos}</pre>`;
+                }
+            }
+            
+            detalles.innerHTML = `
+                <div class="audit-detail-item">
+                    <strong>ID de Registro:</strong> ${registro.id}
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Fecha y Hora:</strong> ${registro.fecha_hora}
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Usuario:</strong> ${registro.usuario} (ID: ${registro.usuario_id || 'N/A'})
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Acción:</strong> <span class="badge ${getBadgeClass(registro.accion)}">${registro.accion}</span>
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Entidad:</strong> ${registro.entidad}
+                </div>
+                <div class="audit-detail-item">
+                    <strong>ID de Entidad:</strong> ${registro.registro_id || 'N/A'}
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Dirección IP:</strong> ${registro.ip_address || 'N/A'}
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Agente de Usuario:</strong> ${registro.user_agent || 'N/A'}
+                </div>
+                <div class="audit-detail-item">
+                    <strong>Descripción Completa:</strong>
+                    <div class="audit-description">${registro.descripcion || 'Sin descripción'}</div>
+                </div>
+                ${datosAnteriores ? `
+                <div class="audit-detail-item">
+                    <strong>Datos Anteriores:</strong>
+                    ${datosAnteriores}
+                </div>
+                ` : ''}
+                ${datosNuevos ? `
+                <div class="audit-detail-item">
+                    <strong>Datos Nuevos:</strong>
+                    ${datosNuevos}
+                </div>
+                ` : ''}
+            `;
+            
+            document.getElementById('modalDetalleAuditoria').classList.add('show');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al cargar detalles del registro');
+        });
+}
+
+function cerrarModalDetalle() {
+    document.getElementById('modalDetalleAuditoria').classList.remove('show');
+}
+
+function cargarEstadisticas() {
+    fetch('/api/auditoria/estadisticas')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al cargar estadísticas');
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('totalRegistros').textContent = data.total_registros || 0;
+            document.getElementById('registrosHoy').textContent = data.registros_hoy || 0;
+            document.getElementById('usuariosActivos').textContent = data.usuarios_activos || 0;
+            document.getElementById('accionesCriticas').textContent = data.acciones_criticas || 0;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+        });
+}
+
+function exportarAuditoria() {
+    const filtros = {
+        usuario: document.getElementById('filtroUsuario').value,
+        accion: document.getElementById('filtroAccion').value,
+        entidad: document.getElementById('filtroEntidad').value,
+        fecha_inicio: document.getElementById('filtroFechaInicio').value,
+        fecha_fin: document.getElementById('filtroFechaFin').value
+    };
+    
+    const queryString = new URLSearchParams(filtros).toString();
+    
+    fetch(`/api/auditoria/exportar-pdf?${queryString}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al generar PDF');
+            }
+            return response.blob();
+        })
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `auditoria_${new Date().toISOString().split('T')[0]}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al exportar auditoría a PDF');
+        });
+}
+</script>
+
+<style>
+.filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 20px;
+    background: #f8f9fa;
+    border-radius: 8px;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.audit-details {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 20px;
+    min-height: 200px;
+}
+
+.audit-detail-item {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.audit-detail-item:last-child {
+    border-bottom: none;
+}
+
+.audit-detail-item strong {
+    display: inline-block;
+    min-width: 150px;
+    color: #333;
+}
+
+.audit-description {
+    background: white;
+    padding: 12px;
+    border-radius: 4px;
+    margin-top: 8px;
+    border: 1px solid #e0e0e0;
+    line-height: 1.5;
+}
+
+.audit-data {
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    overflow: auto;
+    max-height: 300px;
+    margin-top: 8px;
+    border: 1px solid #ddd;
+}
+
+.pagination-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.pagination-info {
+    font-size: 14px;
+    color: #666;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #666;
+}
+
+.empty-icon {
+    font-size: 48px;
+    color: #ddd;
+    margin-bottom: 16px;
+}
+
+tr:hover {
+    background-color: #f8f9fa !important;
+}
+
+@media (max-width: 768px) {
+    .filters {
+        grid-template-columns: 1fr;
+    }
+    
+    .audit-detail-item strong {
+        min-width: 120px;
+    }
+    
+    .table-container {
+        overflow-x: auto;
+    }
+}
+</style>
+{% endblock %}

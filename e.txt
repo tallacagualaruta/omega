@@ -1,0 +1,38 @@
+consultorio_dental_bolivia/
+├── app.py
+├── database.py
+├── config.py
+├── models.py
+├── requirements.txt
+├── .env
+├── static/
+│   ├── css/
+│   │   ├── style.css
+│   │   ├── dashboard.css
+│   │   ├── auth.css
+│   │   └── components.css
+│   ├── js/
+│   │   ├── main.js
+│   │   ├── charts.js
+│   │   ├── api.js
+│   │   └── utils.js
+│   └── img/
+│       ├── logo.png
+│       └── favicon.ico
+└── templates/
+    ├── base.html
+    ├── layout.html
+    ├── auth/
+    │   ├── login.html
+    │   └── register.html
+    ├── dashboard.html
+    ├── modulos/
+    │   ├── gestion.html (pacientes)
+    │   ├── gestion_citas.html
+    │   ├── gestion_tratamientos.html
+    │   └── gestion_finanzas.html
+    └── gerencial/
+        ├── dashboard_gerencial.html
+        ├── reportes.html
+        ├── estadisticas.html
+        └── auditoria.html

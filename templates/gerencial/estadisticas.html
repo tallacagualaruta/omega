@@ -1,0 +1,369 @@
+{% extends "layout.html" %}
+
+{% block title %}Estadísticas - Consultorio Dental{% endblock %}
+
+{% block page_title %}Estadísticas Avanzadas{% endblock %}
+
+{% block main_content %}
+<div class="estadisticas">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Filtros</h3>
+        </div>
+        <div class="card-body">
+            <form id="filtrosEstadisticas" onsubmit="filtrarEstadisticas(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="periodo" class="form-label">Período</label>
+                        <select id="periodo" name="periodo" class="form-select">
+                            <option value="mes_actual">Mes Actual</option>
+                            <option value="trimestre">Último Trimestre</option>
+                            <option value="semestre">Último Semestre</option>
+                            <option value="anio">Año Actual</option>
+                            <option value="personalizado">Personalizado</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="fechaInicioGroup" style="display: none;">
+                        <label for="fechaInicio" class="form-label">Fecha Inicio</label>
+                        <input type="date" id="fechaInicio" name="fecha_inicio" class="form-input">
+                    </div>
+                    
+                    <div class="form-group" id="fechaFinGroup" style="display: none;">
+                        <label for="fechaFin" class="form-label">Fecha Fin</label>
+                        <input type="date" id="fechaFin" name="fecha_fin" class="form-input">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-filter"></i> Aplicar Filtros
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="chart-row">
+        <div class="card chart-card">
+            <div class="card-header">
+                <h3 class="card-title">Ingresos por Mes ({{ anio_actual }})</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="chartIngresosMes"></canvas>
+            </div>
+        </div>
+        
+        <div class="card chart-card">
+            <div class="card-header">
+                <h3 class="card-title">Distribución por Categoría</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="chartCategorias"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Top 10 Tratamientos Más Populares</h3>
+        </div>
+        <div class="card-body">
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tratamiento</th>
+                            <th>Cantidad</th>
+                            <th>Ingresos (Bs)</th>
+                            <th>Promedio (Bs)</th>
+                            <th>Tendencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tratamiento in tratamientos_populares %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ tratamiento[0] }}</td>
+                            <td>{{ tratamiento[1] }}</td>
+                            <td>Bs {{ tratamiento[2]|round(2) }}</td>
+                            <td>Bs {{ (tratamiento[2]/tratamiento[1] if tratamiento[1] > 0 else 0)|round(2) }}</td>
+                            <td>
+                                {% if loop.index <= 3 %}
+                                <span class="badge badge-success">↑ Alta</span>
+                                {% elif loop.index <= 7 %}
+                                <span class="badge badge-warning">→ Media</span>
+                                {% else %}
+                                <span class="badge badge-danger">↓ Baja</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Análisis de Pacientes</h3>
+        </div>
+        <div class="card-body">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalPacientes">0</div>
+                    <div class="stat-label">Total Pacientes</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="pacientesActivos">0</div>
+                    <div class="stat-label">Pacientes Activos</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="frecuenciaVisitas">0</div>
+                    <div class="stat-label">Visitas/Paciente</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="retentionRate">0%</div>
+                    <div class="stat-label">Tasa de Retención</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Preparar datos para gráfico de ingresos por mes
+    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const ingresosPorMes = Array(12).fill(0);
+    
+    {% for ingreso in ingresos_por_mes %}
+        const mesIndex = {{ ingreso[0] }} - 1;
+        if (mesIndex >= 0 && mesIndex < 12) {
+            ingresosPorMes[mesIndex] = {{ ingreso[1] or 0 }};
+        }
+    {% endfor %}
+    
+    // Gráfico de ingresos por mes
+    const ctxIngresosMes = document.getElementById('chartIngresosMes').getContext('2d');
+    new Chart(ctxIngresosMes, {
+        type: 'line',
+        data: {
+            labels: meses,
+            datasets: [{
+                label: 'Ingresos (Bs)',
+                data: ingresosPorMes,
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.1,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `Ingresos: Bs ${context.raw.toLocaleString('es-BO', {minimumFractionDigits: 2})}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return 'Bs ' + value.toLocaleString('es-BO');
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Gráfico de distribución por categoría (datos reales desde Python)
+    const ctxCategorias = document.getElementById('chartCategorias').getContext('2d');
+    
+    // Datos de ejemplo - en producción estos vendrían de la base de datos
+    const categoriasData = {
+        'Preventivo': {{ tratamientos_populares|selectattr('0', 'equalto', 'Limpieza Dental')|map(attribute='1')|first or 0 }},
+        'Restaurativo': {{ tratamientos_populares|selectattr('0', 'equalto', 'Empaste')|map(attribute='1')|first or 0 }},
+        'Estético': {{ tratamientos_populares|selectattr('0', 'equalto', 'Blanqueamiento')|map(attribute='1')|first or 0 }},
+        'Ortodoncia': {{ tratamientos_populares|selectattr('0', 'equalto', 'Brackets')|map(attribute='1')|first or 0 }},
+        'Cirugía': {{ tratamientos_populares|selectattr('0', 'equalto', 'Extracción')|map(attribute='1')|first or 0 }},
+        'Otros': {{ tratamientos_populares|rejectattr('0', 'in', ['Limpieza Dental', 'Empaste', 'Blanqueamiento', 'Brackets', 'Extracción'])|map(attribute='1')|sum or 0 }}
+    };
+    
+    new Chart(ctxCategorias, {
+        type: 'pie',
+        data: {
+            labels: Object.keys(categoriasData),
+            datasets: [{
+                data: Object.values(categoriasData),
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.6)',
+                    'rgba(54, 162, 235, 0.6)',
+                    'rgba(255, 206, 86, 0.6)',
+                    'rgba(75, 192, 192, 0.6)',
+                    'rgba(153, 102, 255, 0.6)',
+                    'rgba(255, 159, 64, 0.6)'
+                ],
+                borderColor: [
+                    'rgba(255, 99, 132, 1)',
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(255, 206, 86, 1)',
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(153, 102, 255, 1)',
+                    'rgba(255, 159, 64, 1)'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = Math.round((context.raw / total) * 100);
+                            return `${context.label}: ${context.raw} tratamientos (${percentage}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Mostrar/ocultar campos de fecha personalizada
+    document.getElementById('periodo').addEventListener('change', function() {
+        const showCustom = this.value === 'personalizado';
+        document.getElementById('fechaInicioGroup').style.display = showCustom ? 'block' : 'none';
+        document.getElementById('fechaFinGroup').style.display = showCustom ? 'block' : 'none';
+    });
+
+    // Cargar estadísticas de pacientes
+    cargarEstadisticasPacientes();
+});
+
+function filtrarEstadisticas(event) {
+    event.preventDefault();
+    
+    const periodo = document.getElementById('periodo').value;
+    let fechaInicio, fechaFin;
+    
+    const hoy = new Date();
+    
+    switch(periodo) {
+        case 'mes_actual':
+            fechaInicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+            fechaFin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+            break;
+        case 'trimestre':
+            fechaInicio = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
+            fechaFin = hoy;
+            break;
+        case 'semestre':
+            fechaInicio = new Date(hoy.getFullYear(), hoy.getMonth() - 5, 1);
+            fechaFin = hoy;
+            break;
+        case 'anio':
+            fechaInicio = new Date(hoy.getFullYear(), 0, 1);
+            fechaFin = hoy;
+            break;
+        case 'personalizado':
+            fechaInicio = document.getElementById('fechaInicio').value;
+            fechaFin = document.getElementById('fechaFin').value;
+            if (!fechaInicio || !fechaFin) {
+                alert('Por favor seleccione ambas fechas');
+                return;
+            }
+            break;
+    }
+    
+    // Mostrar mensaje de filtrado
+    alert(`Filtros aplicados:\nPeríodo: ${periodo}\nDesde: ${fechaInicio}\nHasta: ${fechaFin}\n\nLos datos se actualizarán con los filtros seleccionados.`);
+    
+    // Aquí iría la lógica para recargar los datos con los filtros
+    // Por ahora solo recargamos la página
+    location.reload();
+}
+
+function cargarEstadisticasPacientes() {
+    fetch('/api/estadisticas/pacientes')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al cargar estadísticas');
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('totalPacientes').textContent = data.total || 0;
+            document.getElementById('pacientesActivos').textContent = data.activos || 0;
+            document.getElementById('frecuenciaVisitas').textContent = data.frecuencia || '0.0';
+            document.getElementById('retentionRate').textContent = (data.retention || 0) + '%';
+        })
+        .catch(error => {
+            console.error('Error:', error);
+        });
+}
+</script>
+
+<style>
+.estadisticas .chart-row {
+    margin-bottom: 30px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.estadisticas .stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.chart-card {
+    height: 300px;
+}
+
+.chart-card .card-body {
+    height: calc(100% - 60px);
+    position: relative;
+}
+
+.form-row {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 15px;
+}
+
+.form-group {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .estadisticas .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .estadisticas .chart-row {
+        grid-template-columns: 1fr;
+    }
+    
+    .chart-card {
+        height: 250px;
+    }
+}
+</style>
+{% endblock %}

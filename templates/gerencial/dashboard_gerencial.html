@@ -1,0 +1,482 @@
+{% extends "layout.html" %}
+
+{% block title %}Dashboard Gerencial - Consultorio Dental{% endblock %}
+
+{% block page_title %}Dashboard Gerencial{% endblock %}
+
+{% block main_content %}
+<div class="dashboard-gerencial">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">Bs {{ ingresos_mes|round(2) }}</div>
+            <div class="stat-label">Ingresos del Mes</div>
+            <div class="stat-trend trend-up">
+                <i class="fas fa-arrow-up"></i>
+                <span>+15% vs mes anterior</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">Bs {{ gastos_mes|round(2) }}</div>
+            <div class="stat-label">Gastos del Mes</div>
+            <div class="stat-trend trend-down">
+                <i class="fas fa-arrow-down"></i>
+                <span>-5% vs mes anterior</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">Bs {{ (ingresos_mes - gastos_mes)|round(2) }}</div>
+            <div class="stat-label">Utilidad Neta</div>
+            <div class="stat-trend {% if (ingresos_mes - gastos_mes) > 0 %}trend-up{% else %}trend-down{% endif %}">
+                <i class="fas fa-chart-line"></i>
+                <span>{{ ((ingresos_mes - gastos_mes)/ingresos_mes*100 if ingresos_mes > 0 else 0)|round(1) }}% margen</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-row">
+        <div class="card chart-card">
+            <div class="card-header">
+                <h3 class="card-title">Ingresos Mensuales</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="chartIngresos"></canvas>
+            </div>
+        </div>
+        
+        <div class="card chart-card">
+            <div class="card-header">
+                <h3 class="card-title">Tratamientos Más Comunes</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="chartTratamientos"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Gestión de Usuarios</h3>
+            <button class="btn btn-primary" onclick="mostrarModalRegistrarUsuario()">
+                <i class="fas fa-user-plus"></i> Registrar Usuario
+            </button>
+        </div>
+        <div class="card-body">
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Usuario</th>
+                            <th>Nombre Completo</th>
+                            <th>Rol</th>
+                            <th>Email</th>
+                            <th>Estado</th>
+                            <th>Último Acceso</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for usuario in usuarios %}
+                        <tr>
+                            <td>{{ usuario.username }}</td>
+                            <td>{{ usuario.nombre_completo }}</td>
+                            <td>
+                                <span class="badge {% if usuario.rol == 'admin' %}badge-danger{% elif usuario.rol == 'gerencial' %}badge-warning{% else %}badge-info{% endif %}">
+                                    {{ usuario.rol|title }}
+                                </span>
+                            </td>
+                            <td>{{ usuario.email }}</td>
+                            <td>
+                                <span class="badge {% if usuario.activo %}badge-success{% else %}badge-danger{% endif %}">
+                                    {{ 'Activo' if usuario.activo else 'Inactivo' }}
+                                </span>
+                            </td>
+                            <td>{{ usuario.ultimo_acceso.strftime('%d/%m/%Y %H:%M') if usuario.ultimo_acceso else 'Nunca' }}</td>
+                            <td>
+                                <div class="btn-group">
+                                    <button class="btn btn-sm btn-secondary" onclick="editarUsuario({{ usuario.id }})">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    {% if usuario.activo %}
+                                    <button class="btn btn-sm btn-danger" onclick="desactivarUsuario({{ usuario.id }})">
+                                        <i class="fas fa-user-slash"></i>
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-sm btn-success" onclick="activarUsuario({{ usuario.id }})">
+                                        <i class="fas fa-user-check"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Últimos Pagos</h3>
+            <a href="{{ url_for('gestion_finanzas') }}" class="btn btn-primary">Ver Todos</a>
+        </div>
+        <div class="card-body">
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Tratamiento</th>
+                            <th>Monto (Bs)</th>
+                            <th>Método</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pago in ultimos_pagos %}
+                        <tr>
+                            <td>{{ pago.fecha.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ pago.paciente.nombre[:10] }}...</td>
+                            <td>{{ pago.tratamiento.tratamiento.nombre[:20] if pago.tratamiento else 'Consulta General' }}</td>
+                            <td>{{ pago.monto|round(2) }}</td>
+                            <td>{{ pago.metodo_pago|title }}</td>
+                            <td><span class="badge badge-success">Pagado</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para registrar usuario -->
+<div class="modal" id="modalUsuario">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalUsuarioTitulo">Registrar Nuevo Usuario</h3>
+            <button class="modal-close" onclick="cerrarModalUsuario()">&times;</button>
+        </div>
+        <form id="formUsuario" onsubmit="guardarUsuario(event)">
+            <div class="modal-body">
+                <input type="hidden" id="usuarioId" name="id">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="username" class="form-label">Nombre de Usuario *</label>
+                        <input type="text" id="username" name="username" class="form-input" required 
+                               placeholder="Ej: jperez">
+                    </div>
+                    <div class="form-group">
+                        <label for="email" class="form-label">Email *</label>
+                        <input type="email" id="email" name="email" class="form-input" required 
+                               placeholder="ejemplo@consultorio.bo">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="nombre_completo" class="form-label">Nombre Completo *</label>
+                    <input type="text" id="nombre_completo" name="nombre_completo" class="form-input" required 
+                           placeholder="Nombre y apellidos completos">
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="password" class="form-label">Contraseña *</label>
+                        <input type="password" id="password" name="password" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="confirm_password" class="form-label">Confirmar Contraseña *</label>
+                        <input type="password" id="confirm_password" name="confirm_password" class="form-input" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="rol" class="form-label">Rol *</label>
+                        <select id="rol" name="rol" class="form-select" required>
+                            <option value="operativo">Operativo</option>
+                            <option value="gerencial">Gerencial</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="telefono" class="form-label">Teléfono</label>
+                        <input type="tel" id="telefono" name="telefono" class="form-input" 
+                               placeholder="+591 12345678">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="especialidad" class="form-label">Especialidad (opcional)</label>
+                    <input type="text" id="especialidad" name="especialidad" class="form-input" 
+                           placeholder="Ej: Ortodoncista, Cirujano, etc.">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="cerrarModalUsuario()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar Usuario</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Gráfico de ingresos
+    const ctxIngresos = document.getElementById('chartIngresos').getContext('2d');
+    new Chart(ctxIngresos, {
+        type: 'line',
+        data: {
+            labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+            datasets: [{
+                label: 'Ingresos (Bs)',
+                data: [12000, 19000, 15000, 25000, 22000, 30000, 28000, 32000, 35000, 30000, 40000, 45000],
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'top',
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return 'Bs ' + value.toLocaleString('es-BO');
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Gráfico de tratamientos
+    const ctxTratamientos = document.getElementById('chartTratamientos').getContext('2d');
+    
+    // Datos reales de tratamientos más comunes
+    const tratamientosLabels = [
+        {% for tratamiento in tratamientos_mas_comunes %}
+        '{{ tratamiento[0] }}',
+        {% endfor %}
+    ];
+    
+    const tratamientosData = [
+        {% for tratamiento in tratamientos_mas_comunes %}
+        {{ tratamiento[1] }},
+        {% endfor %}
+    ];
+    
+    new Chart(ctxTratamientos, {
+        type: 'bar',
+        data: {
+            labels: tratamientosLabels,
+            datasets: [{
+                label: 'Cantidad',
+                data: tratamientosData,
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.6)',
+                    'rgba(54, 162, 235, 0.6)',
+                    'rgba(255, 206, 86, 0.6)',
+                    'rgba(75, 192, 192, 0.6)',
+                    'rgba(153, 102, 255, 0.6)'
+                ],
+                borderColor: [
+                    'rgba(255, 99, 132, 1)',
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(255, 206, 86, 1)',
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(153, 102, 255, 1)'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    });
+});
+
+// Funciones para gestión de usuarios
+function mostrarModalRegistrarUsuario() {
+    document.getElementById('modalUsuarioTitulo').textContent = 'Registrar Nuevo Usuario';
+    document.getElementById('formUsuario').reset();
+    document.getElementById('usuarioId').value = '';
+    document.getElementById('modalUsuario').classList.add('show');
+}
+
+function editarUsuario(id) {
+    // Aquí implementarías la lógica para cargar datos del usuario
+    alert(`Editar usuario ID: ${id} - Funcionalidad en desarrollo`);
+}
+
+function desactivarUsuario(id) {
+    if (confirm('¿Está seguro de desactivar este usuario?')) {
+        alert(`Desactivar usuario ID: ${id} - Funcionalidad en desarrollo`);
+        // Aquí implementarías la lógica para desactivar usuario
+    }
+}
+
+function activarUsuario(id) {
+    if (confirm('¿Está seguro de activar este usuario?')) {
+        alert(`Activar usuario ID: ${id} - Funcionalidad en desarrollo`);
+        // Aquí implementarías la lógica para activar usuario
+    }
+}
+
+function guardarUsuario(event) {
+    event.preventDefault();
+    
+    const form = document.getElementById('formUsuario');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    
+    // Validar contraseñas
+    if (data.password !== data.confirm_password) {
+        alert('Las contraseñas no coinciden');
+        return;
+    }
+    
+    // Validar datos requeridos
+    if (!data.username || !data.email || !data.nombre_completo || !data.password || !data.rol) {
+        alert('Por favor complete todos los campos requeridos (*)');
+        return;
+    }
+    
+    // Enviar datos al servidor
+    fetch('/gerencial/register', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams(data)
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Error al registrar usuario');
+        }
+        return response.text();
+    })
+    .then(() => {
+        alert('Usuario registrado exitosamente');
+        cerrarModalUsuario();
+        location.reload();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al registrar el usuario');
+    });
+}
+
+function cerrarModalUsuario() {
+    document.getElementById('modalUsuario').classList.remove('show');
+}
+
+// Cerrar modal al hacer clic fuera
+window.onclick = function(event) {
+    const modal = document.getElementById('modalUsuario');
+    if (event.target === modal) {
+        cerrarModalUsuario();
+    }
+}
+</script>
+
+<style>
+.chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.chart-card {
+    height: 300px;
+}
+
+.chart-card .card-body {
+    height: calc(100% - 60px);
+    position: relative;
+}
+
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+}
+
+.metric {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.metric-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 8px;
+}
+
+.metric-label {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 8px;
+}
+
+.metric-change {
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.metric-change.positive {
+    color: #28a745;
+}
+
+.metric-change.negative {
+    color: #dc3545;
+}
+
+.btn-group {
+    display: flex;
+    gap: 5px;
+}
+
+@media (max-width: 768px) {
+    .chart-row {
+        grid-template-columns: 1fr;
+    }
+    
+    .chart-card {
+        height: 250px;
+    }
+    
+    .metrics-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+</style>
+{% endblock %}
